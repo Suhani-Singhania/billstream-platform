@@ -42,8 +42,9 @@ public class SecurityConfig {
 
                 // Route security rules
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll() // Open auth routes
-                        .anyRequest().authenticated()               // Everything else requires valid auth
+                        .requestMatchers("/api/auth/login", "/api/auth/register").permitAll() // Only login/register are open
+                        .requestMatchers("/error").permitAll() // Let Spring's internal error dispatch render instead of being blocked by auth
+                        .anyRequest().authenticated()               // Everything else, including /api/auth/profile and /logout, requires valid auth
                 )
 
                 // Enforce Stateless API session strategy

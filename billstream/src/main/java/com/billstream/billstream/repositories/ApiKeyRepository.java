@@ -15,4 +15,10 @@ public interface ApiKeyRepository extends JpaRepository<ApiKey, Long> {
 
     // Fetch all active API keys belonging to a single client/tenant
     List<ApiKey> findByTenantIdAndActiveTrue(Long tenantId);
+
+    // Fetch full key history (active + revoked) for a tenant, newest first
+    List<ApiKey> findByTenantIdOrderByCreatedAtDesc(Long tenantId);
+
+    // Fetch a single key scoped to its owning tenant, to enforce isolation on revoke
+    Optional<ApiKey> findByIdAndTenantId(Long id, Long tenantId);
 }

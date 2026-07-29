@@ -11,12 +11,15 @@ import com.billstream.billstream.repositories.UserRepository;
 import com.billstream.billstream.security.JwtUtil;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -91,5 +94,28 @@ public class AuthController {
                 "expiresInHours", 10,
                 "companyName", user.getTenant().getCompanyName()
         ));
+    }
+
+    // Returns the authenticated user's own profile, resolved from the JWT-backed security context
+    @GetMapping("/profile")
+    public ResponseEntity<?> getProfile() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        User user = userRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new RuntimeException("Authenticated user context missing"));
+
+        return ResponseEntity.ok(Map.of(
+                "username", user.getUsername(),
+                "email", user.getEmail(),
+                "companyName", user.getTenant().getCompanyName(),
+                "tenantId", user.getTenant().getId(),
+                "roles", user.getRoles().stream().map(Role::getName).collect(Collectors.toSet())
+        ));
+    }
+
+    // Stateless JWT: there is no server-side session to invalidate, this exists so the client has a
+    // single, consistent endpoint to call when the user logs out (in addition to discarding the token)
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout() {
+        return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 }
