@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { 
-  LayoutDashboard, Key, CreditCard, BarChart3, Menu, X, 
-  Bell, ChevronDown, Layers, Settings, LogOut 
+import {
+  LayoutDashboard, Key, CreditCard, BarChart3, Menu, X,
+  Bell, ChevronDown, Layers, Settings, LogOut
 } from 'lucide-react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export default function Dashboard() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -12,6 +13,17 @@ export default function Dashboard() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [notificationsCount, setNotificationsCount] = useState(2);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { profile, logout } = useAuth();
+
+  const displayName = profile?.username ?? '...';
+  const displayEmail = profile?.email ?? '';
+  const initials = profile ? profile.username.slice(0, 2).toUpperCase() : '..';
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   // Get active tab name for header
   const getPageTitle = () => {
@@ -82,11 +94,11 @@ export default function Dashboard() {
         <div className="border-t border-slate-900 pt-6">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-600/20">
-              AR
+              {initials}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-slate-200 truncate">Suhani </p>
-              <p className="text-[10px] text-slate-500 truncate">suhani@billstream.dev</p>
+              <p className="text-xs font-bold text-slate-200 truncate">{displayName}</p>
+              <p className="text-[10px] text-slate-500 truncate">{displayEmail}</p>
             </div>
           </div>
         </div>
@@ -120,11 +132,11 @@ export default function Dashboard() {
             <div className="border-t border-slate-900 pt-6">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center font-bold text-white">
-                  AR
+                  {initials}
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-200">Suhani</p>
-                  <p className="text-[10px] text-slate-500">suhani@billstream.dev</p>
+                  <p className="text-xs font-bold text-slate-200">{displayName}</p>
+                  <p className="text-[10px] text-slate-500">{displayEmail}</p>
                 </div>
               </div>
             </div>
@@ -172,22 +184,22 @@ export default function Dashboard() {
                 onClick={() => setIsProfileOpen(!isProfileOpen)}
                 className="flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl transition cursor-pointer"
               >
-                <div className="w-6 h-6 rounded-lg bg-indigo-600 flex items-center justify-center text-xs font-bold text-white">AR</div>
+                <div className="w-6 h-6 rounded-lg bg-indigo-600 flex items-center justify-center text-xs font-bold text-white">{initials}</div>
                 <ChevronDown size={14} className="text-slate-400" />
               </button>
 
               {isProfileOpen && (
                 <div className="absolute top-full right-0 mt-2 w-48 bg-slate-950 border border-slate-850 rounded-2xl p-1.5 shadow-2xl z-50">
                   <div className="px-3 py-2 border-b border-slate-900">
-                    <p className="text-xs font-bold text-slate-300">Suhani</p>
-                    <p className="text-[10px] text-slate-500">Owner</p>
+                    <p className="text-xs font-bold text-slate-300">{displayName}</p>
+                    <p className="text-[10px] text-slate-500">{profile?.roles?.[0]?.replace('ROLE_', '') ?? displayEmail}</p>
                   </div>
                   <button onClick={() => alert("Settings modal here...")} className="w-full text-left text-xs font-semibold p-2 hover:bg-slate-900 rounded-lg flex items-center gap-2 cursor-pointer mt-1 text-slate-300">
                     <Settings size={14} /> Profile Settings
                   </button>
-                  <a href="/" className="w-full text-left text-xs font-semibold p-2 hover:bg-rose-500/10 text-rose-400 rounded-lg flex items-center gap-2 cursor-pointer">
+                  <button onClick={handleLogout} className="w-full text-left text-xs font-semibold p-2 hover:bg-rose-500/10 text-rose-400 rounded-lg flex items-center gap-2 cursor-pointer">
                     <LogOut size={14} /> Log Out
-                  </a>
+                  </button>
                 </div>
               )}
             </div>
