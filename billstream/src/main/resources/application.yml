@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/billstream
-    username: suhanisinghania
-    password: '062004'
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/billstream}
+    username: ${DB_USERNAME:suhanisinghania}
+    password: ${DB_PASSWORD}
 
   jpa:
     hibernate:
@@ -15,5 +15,14 @@ spring:
   # High-Performance Cache Routing Config for Phase 7 Rate Limiter
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+# HMAC signing key for JWTs. Unset in dev = a random key is generated at boot (logged as a warning);
+# every restart then invalidates all existing sessions. Set explicitly for anything beyond local dev,
+# e.g. JWT_SECRET=$(openssl rand -base64 32).
+jwt:
+  secret: ${JWT_SECRET:}
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}

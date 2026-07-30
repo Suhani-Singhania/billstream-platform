@@ -3,9 +3,14 @@ package com.billstream.billstream.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import jakarta.annotation.PostConstruct;
 import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
@@ -15,8 +20,27 @@ import java.util.function.Function;
 @Component
 public class JwtUtil {
 
-    // A secure, randomly generated 256-bit signing key for HMAC-SHA
-    private final Key secretKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+    private static final Logger logger = LoggerFactory.getLogger(JwtUtil.class);
+
+    @Value("${jwt.secret:}")
+    private String configuredSecret;
+
+    // Signing key for HMAC-SHA. Loaded from jwt.secret (JWT_SECRET env var) if configured; otherwise a
+    // random key is generated for local dev convenience, which means every app restart invalidates all
+    // previously issued tokens - fine locally, not acceptable beyond that (see application.yml comment).
+    private Key secretKey;
+
+    @PostConstruct
+    private void initSigningKey() {
+        if (configuredSecret != null && !configuredSecret.isBlank()) {
+            secretKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(configuredSecret));
+        } else {
+            logger.warn("JWT_SECRET is not set - generating an ephemeral signing key for this run only. " +
+                    "All existing sessions will be invalidated on the next restart. Set JWT_SECRET " +
+                    "(e.g. `openssl rand -base64 32`) for anything beyond local development.");
+            secretKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+        }
+    }
 
     // Token valid duration: 10 Hours (in milliseconds)
     private final long tokenValidity = 1000 * 60 * 60 * 10;

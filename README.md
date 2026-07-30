@@ -1,2 +1,37 @@
 # billstream-platform
 Multi-Tenant API Billing &amp; Rate Limiting Platform
+
+## Getting started
+
+**Prerequisites:** PostgreSQL, Redis, Java 21, Node 18+.
+
+### Backend (`billstream/`)
+
+The backend reads its database credentials, JWT signing key, and allowed CORS
+origins from environment variables (see `billstream/src/main/resources/application.yml`) —
+nothing sensitive is committed to the repo.
+
+```bash
+export DB_USERNAME=your_postgres_user       # optional, defaults to a local dev user
+export DB_PASSWORD=your_postgres_password   # required
+export JWT_SECRET=$(openssl rand -base64 32)  # required for tokens to survive a restart;
+                                               # if unset, a random key is generated per run
+                                               # (fine for a single local session, not for anything else)
+
+cd billstream
+./mvnw spring-boot:run
+```
+
+Runs on `http://localhost:8080`.
+
+### Frontend (`frontend/`)
+
+```bash
+cd frontend
+cp .env.example .env   # sets VITE_API_BASE_URL=http://localhost:8080
+npm install
+npm run dev
+```
+
+Runs on `http://localhost:5173`. There's no registration UI yet — create a
+tenant via `POST http://localhost:8080/api/auth/register` before logging in.
