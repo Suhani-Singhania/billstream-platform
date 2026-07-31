@@ -21,6 +21,9 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
 
 # HMAC signing key for JWTs. Unset in dev = a random key is generated at boot (logged as a warning);
 # every restart then invalidates all existing sessions. Set explicitly for anything beyond local dev,
