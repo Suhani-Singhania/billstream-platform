@@ -59,8 +59,9 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">Username</label>
+              <label htmlFor="username" className="block text-sm font-semibold text-slate-300 mb-2">Username</label>
               <input
+                id="username"
                 type="text"
                 autoComplete="username"
                 value={username}
@@ -72,8 +73,9 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">Password</label>
+              <label htmlFor="password" className="block text-sm font-semibold text-slate-300 mb-2">Password</label>
               <input
+                id="password"
                 type="password"
                 autoComplete="current-password"
                 value={password}
