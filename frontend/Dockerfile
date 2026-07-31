@@ -22,7 +22,10 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 
+# 127.0.0.1, not localhost: nginx only binds 0.0.0.0 (IPv4), but "localhost" can resolve to the IPv6
+# loopback (::1) first inside the container, making the healthcheck fail with connection refused even
+# though the server is actually up.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
-  CMD wget -qO- http://localhost:80/ >/dev/null || exit 1
+  CMD wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

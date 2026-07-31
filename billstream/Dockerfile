@@ -25,7 +25,9 @@ COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
 
 # Alpine's busybox wget is used here so the runtime image doesn't need curl installed separately.
+# 127.0.0.1, not localhost: avoids depending on IPv4/IPv6 resolution order inside the container (see
+# the same note in frontend/Dockerfile, where relying on "localhost" actually broke the healthcheck).
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-  CMD wget -qO- http://localhost:8080/actuator/health | grep -q '"status":"UP"' || exit 1
+  CMD wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"status":"UP"' || exit 1
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
