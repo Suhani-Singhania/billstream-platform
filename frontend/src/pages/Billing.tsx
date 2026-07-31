@@ -5,9 +5,6 @@ import { useFetch } from '../hooks/useFetch';
 import { api, getErrorMessage } from '../lib/api';
 import type { DashboardMetrics, Invoice } from '../types/api';
 
-// Mirrors UsageRecordService's hardcoded soft quota limit (billstream backend, Phase 8 tier strategy)
-const QUOTA_LIMIT = 10000;
-
 const PLAN_TIERS = [
   { name: 'Hobby', price: '$0', requests: '100,000 requests / month', keys: '1 active API Key' },
   { name: 'Professional', price: '$49', requests: '1,000,000 requests / month', keys: 'Unlimited API Keys' },
@@ -113,7 +110,7 @@ export default function Billing() {
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Soft Limit</p>
                 <p className="text-xl font-bold text-white mt-1">
-                  {QUOTA_LIMIT.toLocaleString()} <span className="text-xs font-normal text-slate-400">requests</span>
+                  {metrics.data.quotaLimit.toLocaleString()} <span className="text-xs font-normal text-slate-400">requests</span>
                 </p>
               </div>
               <div>

@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   LayoutDashboard, Key, CreditCard, BarChart3, Menu, X,
   Bell, ChevronDown, Layers, Settings, LogOut
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 export default function Dashboard() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -215,7 +216,15 @@ export default function Dashboard() {
   );
 }
 
-const NavItem = ({ to, icon, label, onClick, ...props }: any) => (
+interface NavItemProps {
+  to: string;
+  end?: boolean;
+  icon: ReactNode;
+  label: string;
+  onClick?: () => void;
+}
+
+const NavItem = ({ to, icon, label, onClick, ...props }: NavItemProps) => (
   <NavLink 
     to={to} 
     onClick={onClick}

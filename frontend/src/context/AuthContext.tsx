@@ -1,18 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, getErrorMessage, TOKEN_STORAGE_KEY } from '../lib/api';
 import type { Profile } from '../types/api';
-
-interface AuthContextValue {
-  token: string | null;
-  profile: Profile | null;
-  isAuthenticated: boolean;
-  isInitializing: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+import { AuthContext } from './AuthContextDefinition';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
@@ -57,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
       setToken(data.token);
     } catch (err) {
-      throw new Error(getErrorMessage(err));
+      throw new Error(getErrorMessage(err), { cause: err });
     }
   }, []);
 
@@ -79,10 +69,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
-  return ctx;
 }

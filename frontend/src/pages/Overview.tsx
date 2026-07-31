@@ -3,7 +3,7 @@ import { TrendingUp, Cpu, ShieldCheck, Database, Calendar, Layers } from 'lucide
 import KPICard from '../components/KPICard';
 import { LoadingBlock, ErrorBlock } from '../components/AsyncState';
 import { useFetch } from '../hooks/useFetch';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import type { AnalyticsData, DashboardMetrics } from '../types/api';
 
 export default function Overview() {

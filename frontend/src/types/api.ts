@@ -5,6 +5,7 @@ export interface DashboardMetrics {
   totalRequests: number;
   monthlyBill: number;
   quotaUsed: number;
+  quotaLimit: number;
 }
 
 export interface AnalyticsTimelinePoint {

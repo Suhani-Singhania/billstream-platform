@@ -17,6 +17,10 @@ export function useFetch<T>(url: string): UseFetchState<T> {
 
   useEffect(() => {
     let cancelled = false;
+    // Resetting loading/error at the start of each fetch is the standard data-fetching effect pattern
+    // (react.dev/learn/you-might-not-need-an-effect#fetching-data). It runs once per url/reloadToken
+    // change, not in response to state set inside this effect, so it doesn't cascade.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
     setError(null);
 
