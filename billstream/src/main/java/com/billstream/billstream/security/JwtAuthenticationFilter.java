@@ -49,12 +49,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // Validate the token cryptographically
             if (jwtUtil.validateToken(jwtToken, username)) {
 
-                // Extract tenantId from the token to attach it dynamically to the context
+                // Extract tenantId from the token and carry it as the principal itself, so downstream
+                // controllers can read it directly off the SecurityContext instead of re-querying the
+                // database for the user on every single authenticated request.
                 Long tenantId = jwtUtil.extractTenantId(jwtToken);
-                request.setAttribute("tenantId", tenantId); // Crucial for Multi-Tenancy validation later!
+                UserPrincipal principal = new UserPrincipal(username, tenantId);
 
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        username, null, new ArrayList<>()); // Passing empty list for basic authorities right now
+                        principal, null, new ArrayList<>()); // Passing empty list for basic authorities right now
 
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 

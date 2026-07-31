@@ -1,6 +1,5 @@
 package com.billstream.billstream.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -10,59 +9,72 @@ import java.util.Map;
 @Service
 public class RateLimitingService {
 
-    @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
+    private final RedisTemplate<String, Object> redisTemplate;
 
-    // Standard plan configuration profiles (Requests Per Minute)
-    private static final long BUCKET_CAPACITY = 100; // Total maximum bucket space
-    private static final long REFILL_RATE_PER_MIN = 100;
+    public RateLimitingService(RedisTemplate<String, Object> redisTemplate) {
+        this.redisTemplate = redisTemplate;
+    }
+
+    // Standard plan configuration profile for API-key gateway traffic (Requests Per Minute)
+    private static final long GATEWAY_BUCKET_CAPACITY = 100;
+    private static final long GATEWAY_REFILL_RATE_PER_MIN = 100;
+
+    // Much tighter bucket for login attempts, to slow down credential-stuffing/brute-force attempts
+    // without a hard lockout (which would itself be a denial-of-service vector against a real user).
+    private static final long LOGIN_BUCKET_CAPACITY = 10;
+    private static final long LOGIN_REFILL_RATE_PER_MIN = 10;
+
     private static final long REFILL_INTERVAL_SEC = 60;
 
+    /** Rate limit for gateway traffic authenticated via X-API-KEY. */
+    public boolean isGatewayRequestAllowed(String apiKey) {
+        return isAllowed("ratelimit:" + apiKey, GATEWAY_BUCKET_CAPACITY, GATEWAY_REFILL_RATE_PER_MIN);
+    }
+
+    /** Rate limit for login attempts, keyed by username (or IP), to blunt brute-force attacks. */
+    public boolean isLoginAttemptAllowed(String identifier) {
+        return isAllowed("ratelimit:login:" + identifier, LOGIN_BUCKET_CAPACITY, LOGIN_REFILL_RATE_PER_MIN);
+    }
+
     /**
-     * Core Algorithm Evaluation: Verifies if a specific API key has sufficient token balance remaining.
-     * Returns true if request is allowed, false if rate limit is exceeded.
+     * Core Algorithm: token-bucket rate limiting. Returns true if the request is allowed (and consumes
+     * a token), false if the bucket is empty. Shared by every caller above so the algorithm exists once.
      */
-    public boolean isAllowed(String apiKey) {
-        String redisKey = "ratelimit:" + apiKey;
+    private boolean isAllowed(String redisKey, long capacity, long refillRatePerMin) {
         long now = System.currentTimeMillis() / 1000; // Current time in seconds
 
-        // Fetch current bucket metrics from Redis cache map fields
         Map<Object, Object> bucket = redisTemplate.opsForHash().entries(redisKey);
 
         long tokens;
         long lastRefillTime;
 
         if (bucket.isEmpty()) {
-            // First request scenario: Initialize bucket to maximum capacities
-            tokens = BUCKET_CAPACITY;
+            tokens = capacity;
             lastRefillTime = now;
         } else {
             tokens = Long.parseLong((String) bucket.get("tokens"));
             lastRefillTime = Long.parseLong((String) bucket.get("lastRefillTime"));
 
-            // Calculate how many tokens need to be added based on elapsed timeframe cycles
             long elapsedTime = now - lastRefillTime;
-            long tokensToAdd = (elapsedTime * REFILL_RATE_PER_MIN) / REFILL_INTERVAL_SEC;
+            long tokensToAdd = (elapsedTime * refillRatePerMin) / REFILL_INTERVAL_SEC;
 
             if (tokensToAdd > 0) {
-                tokens = Math.min(BUCKET_CAPACITY, tokens + tokensToAdd);
+                tokens = Math.min(capacity, tokens + tokensToAdd);
                 lastRefillTime = now;
             }
         }
 
-        // Evaluate request compliance bounds
         if (tokens >= 1) {
-            tokens--; // Consume 1 token for this transaction line item
+            tokens--;
 
-            // Save updated state metrics back to memory cluster layer
             Map<String, String> newBucketData = new HashMap<>();
             newBucketData.put("tokens", String.valueOf(tokens));
             newBucketData.put("lastRefillTime", String.valueOf(lastRefillTime));
 
             redisTemplate.opsForHash().putAll(redisKey, newBucketData);
-            return true; // Request approved
+            return true;
         }
 
-        return false; // Rate limit exceeded! Block traffic immediately
+        return false;
     }
 }

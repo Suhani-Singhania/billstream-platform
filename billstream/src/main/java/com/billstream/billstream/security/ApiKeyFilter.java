@@ -8,7 +8,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,14 +23,18 @@ import java.util.Optional;
 @Component
 public class ApiKeyFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private ApiKeyService apiKeyService;
+    private static final Logger logger = LoggerFactory.getLogger(ApiKeyFilter.class);
 
-    @Autowired
-    private UsageRecordService usageRecordService;
+    private final ApiKeyService apiKeyService;
+    private final UsageRecordService usageRecordService;
+    private final RateLimitingService rateLimitingService;
 
-    @Autowired
-    private RateLimitingService rateLimitingService; // Injecting Redis Token Bucket layer
+    public ApiKeyFilter(ApiKeyService apiKeyService, UsageRecordService usageRecordService,
+                         RateLimitingService rateLimitingService) {
+        this.apiKeyService = apiKeyService;
+        this.usageRecordService = usageRecordService;
+        this.rateLimitingService = rateLimitingService;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -46,9 +51,12 @@ public class ApiKeyFilter extends OncePerRequestFilter {
                 ApiKey apiKeyEntity = validKeyOpt.get();
 
                 // --- PHASE 7 REDIS RATE LIMITER CHECK ---
-                boolean allowed = rateLimitingService.isAllowed(requestApiKey);
+                boolean allowed = rateLimitingService.isGatewayRequestAllowed(requestApiKey);
 
                 if (!allowed) {
+                    logger.warn("Rate limit exceeded for API key id {} (tenant {})",
+                            apiKeyEntity.getId(), apiKeyEntity.getTenant().getId());
+
                     // Log the rate limit violation as a 429 error row in database analytics
                     usageRecordService.recordUsage(
                             apiKeyEntity,
@@ -64,9 +72,6 @@ public class ApiKeyFilter extends OncePerRequestFilter {
                     return;
                 }
                 // ----------------------------------------
-
-                // Attach the associated tenant ID to the request attributes for usage tracking later
-                request.setAttribute("tenant_id", apiKeyEntity.getTenant().getId());
 
                 // Automatically log successful consumption block for analytical records (Phase 4)
                 usageRecordService.recordUsage(
@@ -85,6 +90,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } else {
+                logger.warn("Rejected request with invalid/unknown API key from {}", request.getRemoteAddr());
                 // If a key was provided but it's invalid/revoked, block it immediately
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.getWriter().write("Invalid or Deactivated API Key.");
