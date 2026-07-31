@@ -1,7 +1,32 @@
 # billstream-platform
 Multi-Tenant API Billing &amp; Rate Limiting Platform
 
-## Getting started
+## Getting started with Docker (recommended)
+
+The whole stack — Postgres, Redis, backend, frontend — starts with one command.
+
+**Prerequisites:** Docker + Docker Compose.
+
+```bash
+cp .env.example .env
+# edit .env: set DB_PASSWORD and JWT_SECRET (e.g. JWT_SECRET=$(openssl rand -base64 32))
+
+docker compose up
+```
+
+- Frontend: `http://localhost:3000`
+- Backend: `http://localhost:8080` (health check at `/actuator/health`)
+- Postgres: `localhost:5432`, Redis: `localhost:6379`
+
+There's no registration UI yet — create a tenant via
+`POST http://localhost:8080/api/auth/register` before logging in at
+`http://localhost:3000/login`.
+
+To rebuild after code changes: `docker compose up --build`. To stop and remove
+containers (keeping the Postgres volume): `docker compose down`. To also wipe
+the database: `docker compose down -v`.
+
+## Getting started without Docker
 
 **Prerequisites:** PostgreSQL, Redis, Java 21, Node 18+.
 

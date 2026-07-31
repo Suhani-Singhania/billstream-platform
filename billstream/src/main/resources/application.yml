@@ -31,6 +31,17 @@ jwt:
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
 
+# Only expose /actuator/health (used for the Docker/orchestrator healthcheck) - not the full actuator
+# surface, which can leak env/config details if left open.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 logging:
   level:
     root: INFO
