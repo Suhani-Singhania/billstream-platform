@@ -22,14 +22,17 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ApiKeyFilter apiKeyFilter;
+    private final JsonAuthenticationEntryPoint authenticationEntryPoint;
 
     // Comma-separated origins allowed to call this API, e.g. "https://app.example.com,https://staging.example.com"
     @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
     private String allowedOrigins;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, ApiKeyFilter apiKeyFilter) {
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, ApiKeyFilter apiKeyFilter,
+                           JsonAuthenticationEntryPoint authenticationEntryPoint) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.apiKeyFilter = apiKeyFilter;
+        this.authenticationEntryPoint = authenticationEntryPoint;
     }
 
     @Bean
@@ -50,13 +53,18 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/register").permitAll() // Only login/register are open
                         .requestMatchers("/error").permitAll() // Let Spring's internal error dispatch render instead of being blocked by auth
+                        .requestMatchers("/actuator/health").permitAll() // Needed for the Docker/orchestrator healthcheck to work without credentials
                         .anyRequest().authenticated()               // Everything else, including /api/auth/profile and /logout, requires valid auth
                 )
 
                 // Enforce Stateless API session strategy
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                );
+                )
+
+                // Without this, an unauthenticated request to a protected endpoint gets a bare 403 with
+                // no body instead of a proper 401 - see JsonAuthenticationEntryPoint.
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint));
 
         // Check for API key presence first
         http.addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class);

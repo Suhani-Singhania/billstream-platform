@@ -1,0 +1,36 @@
+# Test-only config. Overrides src/main/resources/application.yml entirely for the test classpath.
+# The DB/Redis password below is a throwaway value for an ephemeral test database (local Postgres uses
+# trust auth so it's ignored anyway; CI's Postgres service container is configured with this same dummy
+# value) - not a real credential, safe to commit.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/billstream_test}
+    username: ${TEST_DB_USERNAME:suhanisinghania}
+    password: ${TEST_DB_PASSWORD:test}
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+
+  data:
+    redis:
+      host: ${TEST_REDIS_HOST:localhost}
+      port: ${TEST_REDIS_PORT:6379}
+
+jwt:
+  secret: dGVzdC1zZWNyZXQta2V5LWZvci1qdW5pdC10ZXN0cy1vbmx5LW5vdC1mb3ItcHJvZHVjdGlvbi11c2U=
+
+cors:
+  allowed-origins: http://localhost:3000,http://localhost:5173
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    root: WARN
+    com.billstream.billstream: INFO
