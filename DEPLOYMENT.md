@@ -1,6 +1,11 @@
 # Deploying BillStream
 
-Chosen stack (all free tiers, no card required anywhere):
+**Status: deployed and verified live.**
+
+- Frontend: https://billstream-platform.vercel.app
+- Backend: https://billstream-backend.onrender.com (health check: `/actuator/health`)
+
+Stack (all free tiers, no card required anywhere):
 
 - **Frontend**: Vercel
 - **Backend**: Render (free web service — sleeps after 15 min idle, ~30-60s
@@ -9,8 +14,19 @@ Chosen stack (all free tiers, no card required anywhere):
   Postgres gets deleted after 30 days, so we're not using that)
 - **Redis**: Upstash (free tier)
 
-Nothing here has been run against real accounts yet, so treat exact dashboard
-field names as "close, verify against what you actually see."
+Two real bugs were only caught by testing the actual live deployment, not
+anything local:
+- Vercel 404s on direct navigation to any client-side route (`/login`,
+  `/dashboard`, etc.) unless told to fall back to `index.html` — fixed via
+  `frontend/vercel.json`.
+- GitHub Actions CI failed on Node 20 because `NODE_OPTIONS=--no-experimental-
+  webstorage` (added to work around a Node 25 jsdom bug) isn't a recognized
+  flag before Node 22 and hard-crashes the process — fixed by bumping CI to
+  Node 22.
+
+Below is the process as run. If redoing this for a new environment, treat
+exact dashboard field names/layouts as "close, verify against what you
+actually see" since these platforms change their UIs over time.
 
 ## Order of operations
 
