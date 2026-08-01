@@ -28,7 +28,10 @@ the database: `docker compose down -v`.
 
 ## Getting started without Docker
 
-**Prerequisites:** PostgreSQL, Redis, Java 21, Node 18+.
+**Prerequisites:** PostgreSQL, Redis, Java 21, Node 22+ (the test script pins
+`NODE_OPTIONS=--no-experimental-webstorage` to work around a Node 22+/25
+localStorage bug in jsdom tests; older Node doesn't recognize that flag and
+will crash on `npm test`).
 
 ### Backend (`billstream/`)
 
