@@ -43,6 +43,10 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         // 1. Look for the X-API-KEY header in the incoming HTTP request
         String requestApiKey = request.getHeader("X-API-KEY");
 
+        // Tracks the key to log usage for, once the real response status is known - null means
+        // "no API-key auth on this request" (a plain JWT/anonymous request), which never gets logged here.
+        ApiKey authenticatedKey = null;
+
         if (requestApiKey != null) {
             // 2. Validate the key against the database via our service
             Optional<ApiKey> validKeyOpt = apiKeyService.validateApiKey(requestApiKey);
@@ -57,7 +61,8 @@ public class ApiKeyFilter extends OncePerRequestFilter {
                     logger.warn("Rate limit exceeded for API key id {} (tenant {})",
                             apiKeyEntity.getId(), apiKeyEntity.getTenant().getId());
 
-                    // Log the rate limit violation as a 429 error row in database analytics
+                    // The request never reaches the controller in this case, so the real status (429)
+                    // is already known here - nothing to defer.
                     usageRecordService.recordUsage(
                             apiKeyEntity,
                             request.getRequestURI(),
@@ -73,22 +78,23 @@ public class ApiKeyFilter extends OncePerRequestFilter {
                 }
                 // ----------------------------------------
 
-                // Automatically log successful consumption block for analytical records (Phase 4)
-                usageRecordService.recordUsage(
-                        apiKeyEntity,
-                        request.getRequestURI(),
-                        request.getMethod(),
-                        HttpServletResponse.SC_OK
-                );
-
-                // 3. Authenticate the request in Spring Security's context
+                // 3. Authenticate the request in Spring Security's context. Uses the same UserPrincipal
+                // type JwtAuthenticationFilter does (not a bare String) so that controllers reading
+                // @AuthenticationPrincipal UserPrincipal work identically regardless of which auth
+                // mechanism was used - previously this was a plain String principal, which meant
+                // @AuthenticationPrincipal UserPrincipal silently resolved to null for API-key-
+                // authenticated requests, and every controller NPE'd on principal.tenantId() (500).
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        apiKeyEntity.getTenant().getCompanyName(), // Principal name
+                        new UserPrincipal(apiKeyEntity.getTenant().getCompanyName(), apiKeyEntity.getTenant().getId()),
                         null,
                         Collections.singletonList(new SimpleGrantedAuthority("ROLE_API_CLIENT"))
                 );
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
+
+                // Usage is logged below, after the controller has actually run, with its real status -
+                // not assumed to be 200 before the request has even been processed.
+                authenticatedKey = apiKeyEntity;
             } else {
                 logger.warn("Rejected request with invalid/unknown API key from {}", request.getRemoteAddr());
                 // If a key was provided but it's invalid/revoked, block it immediately
@@ -100,5 +106,16 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
         // Pass control to the next filter in the security chain
         filterChain.doFilter(request, response);
+
+        // Now that the controller (or GlobalExceptionHandler) has run, response.getStatus() reflects
+        // what the caller actually received - log that, not a status assumed in advance.
+        if (authenticatedKey != null) {
+            usageRecordService.recordUsage(
+                    authenticatedKey,
+                    request.getRequestURI(),
+                    request.getMethod(),
+                    response.getStatus()
+            );
+        }
     }
 }

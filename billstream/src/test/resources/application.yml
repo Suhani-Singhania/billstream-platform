@@ -10,7 +10,13 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      # NOT create-drop: every distinct Spring test context (full @SpringBootTest vs a @DataJpaTest
+      # slice) that boots against this same real Postgres DB would drop and recreate the whole schema,
+      # wiping out rows (e.g. DataInitializer's seeded roles) that a different, still-cached context
+      # depends on - producing order-dependent failures depending on which test class happens to
+      # trigger which context first. Isolation here comes from each test's transactional rollback, not
+      # from schema recreation.
+      ddl-auto: update
     show-sql: false
 
   data:

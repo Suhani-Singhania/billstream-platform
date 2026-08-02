@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -36,6 +37,16 @@ public class GlobalExceptionHandler {
         logger.info("Validation failed: {}", fieldErrors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Validation failed", "fields", fieldErrors));
+    }
+
+    // Spring's own "no route/static resource matches this path" exception - without this handler it
+    // falls through to the generic RuntimeException/Exception catch-alls below and gets reported as a
+    // 500, which is wrong: a request for a path that was never mapped is a plain client-side 404, not
+    // a server fault, and shouldn't be logged at error level or hide the real status from callers
+    // (including usage-log entries recorded from the real response status after this runs).
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, String>> handleNoResourceFound(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Not found"));
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
