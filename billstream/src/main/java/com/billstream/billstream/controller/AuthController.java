@@ -14,8 +14,10 @@ import com.billstream.billstream.models.User;
 import com.billstream.billstream.repositories.RoleRepository;
 import com.billstream.billstream.repositories.TenantRepository;
 import com.billstream.billstream.repositories.UserRepository;
+import com.billstream.billstream.models.ApiKey;
 import com.billstream.billstream.security.JwtUtil;
 import com.billstream.billstream.security.UserPrincipal;
+import com.billstream.billstream.service.ApiKeyService;
 import com.billstream.billstream.service.RateLimitingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -28,7 +30,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestController
@@ -43,16 +44,18 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final RateLimitingService rateLimitingService;
+    private final ApiKeyService apiKeyService;
 
     public AuthController(TenantRepository tenantRepository, UserRepository userRepository,
                           RoleRepository roleRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
-                          RateLimitingService rateLimitingService) {
+                          RateLimitingService rateLimitingService, ApiKeyService apiKeyService) {
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.rateLimitingService = rateLimitingService;
+        this.apiKeyService = apiKeyService;
     }
 
     @PostMapping("/register")
@@ -67,7 +70,6 @@ public class AuthController {
 
         // 2. Create and save the new Tenant Company context
         Tenant tenant = new Tenant(request.getCompanyName());
-        tenant.setApiKey(UUID.randomUUID().toString()); // Auto-generate unique business API string key
         Tenant savedTenant = tenantRepository.save(tenant);
 
         // 3. Look up standard ROLE_USER from seeded data rows
@@ -83,11 +85,16 @@ public class AuthController {
         user.setRoles(Collections.singleton(userRole));
 
         userRepository.save(user);
+
+        // A real, usable gateway key - not just a placeholder value, so it works immediately with
+        // X-API-KEY auth against the same key returned here (see ApiKeyRepository/ApiKeyService).
+        ApiKey defaultKey = apiKeyService.createKey(savedTenant.getId(), "Default Key");
+
         logger.info("Registered new tenant '{}' (id={}) with admin user '{}'",
                 savedTenant.getCompanyName(), savedTenant.getId(), user.getUsername());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                new RegisterResponse("Tenant and Admin User registered successfully", savedTenant.getApiKey()));
+                new RegisterResponse("Tenant and Admin User registered successfully", defaultKey.getApiKey()));
     }
 
     @PostMapping("/login")

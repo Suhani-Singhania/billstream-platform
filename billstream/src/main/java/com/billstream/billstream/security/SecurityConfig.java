@@ -3,6 +3,7 @@ package com.billstream.billstream.security;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -54,6 +55,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/register").permitAll() // Only login/register are open
                         .requestMatchers("/error").permitAll() // Let Spring's internal error dispatch render instead of being blocked by auth
                         .requestMatchers("/actuator/health").permitAll() // Needed for the Docker/orchestrator healthcheck to work without credentials
+                        // Gateway API keys (ROLE_API_CLIENT, via ApiKeyFilter) are read-only: usage/billing
+                        // data they're meant to report on. Account and key management (listing/creating/
+                        // revoking keys) and mutating billing actions require a real human JWT session
+                        // (ROLE_USER) - an API key should never be able to mint or revoke other keys, or
+                        // trigger a billing action, just because it was valid for reading a dashboard.
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard", "/api/analytics", "/api/billing/invoices")
+                        .authenticated()
+                        .requestMatchers("/api/apikeys", "/api/apikeys/**").hasRole("USER")
+                        .requestMatchers(HttpMethod.POST, "/api/billing/invoices/generate").hasRole("USER")
                         .anyRequest().authenticated()               // Everything else, including /api/auth/profile and /logout, requires valid auth
                 )
 

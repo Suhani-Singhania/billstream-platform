@@ -5,13 +5,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.Collections;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -55,8 +56,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Long tenantId = jwtUtil.extractTenantId(jwtToken);
                 UserPrincipal principal = new UserPrincipal(username, tenantId);
 
+                // ROLE_USER marks this as a real human/JWT session, distinct from ApiKeyFilter's
+                // ROLE_API_CLIENT - SecurityConfig uses that distinction to keep account-management and
+                // billing-mutation endpoints off-limits to gateway API keys.
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        principal, null, new ArrayList<>()); // Passing empty list for basic authorities right now
+                        principal, null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")));
 
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
