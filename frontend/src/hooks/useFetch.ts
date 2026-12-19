@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api, getErrorMessage } from '../lib/api';
 
 interface UseFetchState<T> {
@@ -8,40 +8,19 @@ interface UseFetchState<T> {
   refetch: () => void;
 }
 
-// Shared GET-and-track-loading/error hook used by every dashboard page wired to a live endpoint.
+// Shared GET hook used by every dashboard page, backed by React Query: responses are cached by URL,
+// shared between pages, deduplicated when requested twice at once, and refreshed when the tab
+// regains focus. The return shape is kept simple so pages stay easy to read.
 export function useFetch<T>(url: string): UseFetchState<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const query = useQuery({
+    queryKey: [url],
+    queryFn: async () => (await api.get<T>(url)).data,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-    // Resetting loading/error at the start of each fetch is the standard data-fetching effect pattern
-    // (react.dev/learn/you-might-not-need-an-effect#fetching-data). It runs once per url/reloadToken
-    // change, not in response to state set inside this effect, so it doesn't cascade.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsLoading(true);
-    setError(null);
-
-    api
-      .get<T>(url)
-      .then((res) => {
-        if (!cancelled) setData(res.data);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err));
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [url, reloadToken]);
-
-  const refetch = useCallback(() => setReloadToken((n) => n + 1), []);
-
-  return { data, isLoading, error, refetch };
+  return {
+    data: query.data ?? null,
+    isLoading: query.isPending,
+    error: query.error ? getErrorMessage(query.error) : null,
+    refetch: () => void query.refetch(),
+  };
 }

@@ -150,4 +150,4 @@ backend/.idea/
 *.iml
 
 # Mac
-.DS_Store
+.DS_Storedump.rdb

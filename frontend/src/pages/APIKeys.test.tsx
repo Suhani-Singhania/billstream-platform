@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import APIKeys from './APIKeys';
+import { renderWithClient } from '../test/renderWithClient';
 import { api } from '../lib/api';
 import type { ApiKey } from '../types/api';
 
@@ -23,7 +24,7 @@ describe('APIKeys page', () => {
   it('shows a loading state, then the fetched keys', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: SAMPLE_KEYS });
 
-    render(<APIKeys />);
+    renderWithClient(<APIKeys />);
 
     expect(screen.getByText(/loading/i)).toBeInTheDocument();
     expect(await screen.findByText('Prod Key')).toBeInTheDocument();
@@ -33,7 +34,7 @@ describe('APIKeys page', () => {
   it('shows an error state with a retry button when the fetch fails', async () => {
     vi.mocked(api.get).mockRejectedValueOnce({ isAxiosError: true, response: { status: 500, data: { error: 'db down' } } });
 
-    render(<APIKeys />);
+    renderWithClient(<APIKeys />);
 
     expect(await screen.findByText('db down')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
@@ -49,7 +50,7 @@ describe('APIKeys page', () => {
       data: [{ id: 2, apiKey: 'bs_brandnewkey000000000000', name: 'New Key', active: true, createdAt: '2026-02-01T00:00:00' }],
     });
 
-    render(<APIKeys />);
+    renderWithClient(<APIKeys />);
     await waitFor(() => expect(screen.getByText(/no api keys yet/i)).toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: /create new key/i }));
@@ -66,7 +67,7 @@ describe('APIKeys page', () => {
     vi.mocked(api.delete).mockResolvedValueOnce({ data: { ...SAMPLE_KEYS[0], active: false } });
     vi.mocked(api.get).mockResolvedValueOnce({ data: [{ ...SAMPLE_KEYS[0], active: false }] });
 
-    render(<APIKeys />);
+    renderWithClient(<APIKeys />);
     const row = (await screen.findByText('Prod Key')).closest('tr')!;
 
     await user.click(within(row).getByTitle(/revoke key/i));
@@ -78,7 +79,7 @@ describe('APIKeys page', () => {
   it('does not reveal the raw key value until "reveal" is clicked', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: SAMPLE_KEYS });
 
-    render(<APIKeys />);
+    renderWithClient(<APIKeys />);
     await screen.findByText('Prod Key');
 
     expect(screen.queryByText('bs_existingkey1234567890abcd')).not.toBeInTheDocument();
