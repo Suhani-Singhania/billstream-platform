@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useRef } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CreditCard, Sparkles, Receipt, FileText, Loader2 } from 'lucide-react';
 import { LoadingBlock, ErrorBlock } from '../components/AsyncState';
 import { useFetch } from '../hooks/useFetch';
 import { api, getErrorMessage } from '../lib/api';
+import { queryKeys } from '../lib/queryClient';
 import type { DashboardMetrics, Invoice } from '../types/api';
 
 const PLAN_TIERS = [
@@ -14,8 +16,29 @@ const PLAN_TIERS = [
 export default function Billing() {
   const metrics = useFetch<DashboardMetrics>('/api/dashboard');
   const invoices = useFetch<Invoice[]>('/api/billing/invoices');
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generateError, setGenerateError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  // Idempotency-Key for invoice generation. The key is kept until a request SUCCEEDS, so if a request
+  // fails with a network error after the server already created the invoice, clicking again reuses the
+  // same key and the backend returns that invoice instead of billing twice.
+  const idempotencyKey = useRef<string | null>(null);
+  const inFlight = useRef(false);
+  const generate = useMutation({
+    mutationFn: async () => {
+      idempotencyKey.current ??= crypto.randomUUID();
+      const { data } = await api.post<Invoice>('/api/billing/invoices/generate', undefined, {
+        headers: { 'Idempotency-Key': idempotencyKey.current },
+      });
+      return data;
+    },
+    onSuccess: () => {
+      idempotencyKey.current = null; // next click is a genuinely new invoice
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+    },
+  });
+  const isGenerating = generate.isPending;
+  const generateError = generate.error ? getErrorMessage(generate.error) : null;
 
   const isLoading = metrics.isLoading || invoices.isLoading;
   const error = metrics.error ?? invoices.error;
@@ -35,17 +58,12 @@ export default function Billing() {
 
   const usagePercentage = Math.min(metrics.data.quotaUsed, 100);
 
-  const handleGenerateInvoice = async () => {
-    setIsGenerating(true);
-    setGenerateError(null);
-    try {
-      await api.post('/api/billing/invoices/generate');
-      invoices.refetch();
-    } catch (err) {
-      setGenerateError(getErrorMessage(err));
-    } finally {
-      setIsGenerating(false);
-    }
+  // A ref updates instantly (state only updates on the next render), so the second click of a fast
+  // double-click is ignored here. The server-side Idempotency-Key is the backstop if one gets through.
+  const handleGenerateInvoice = () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    generate.mutate(undefined, { onSettled: () => { inFlight.current = false; } });
   };
 
   return (

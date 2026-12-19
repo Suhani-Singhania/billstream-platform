@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFetch } from './useFetch';
+import { createWrapper } from '../test/renderWithClient';
 import { api } from '../lib/api';
 
 vi.mock('../lib/api', async (importOriginal) => {
@@ -16,7 +17,7 @@ describe('useFetch', () => {
   it('starts in a loading state, then resolves with data', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: { hello: 'world' } });
 
-    const { result } = renderHook(() => useFetch<{ hello: string }>('/api/thing'));
+    const { result } = renderHook(() => useFetch<{ hello: string }>('/api/thing'), { wrapper: createWrapper() });
 
     expect(result.current.isLoading).toBe(true);
     expect(result.current.data).toBeNull();
@@ -32,7 +33,7 @@ describe('useFetch', () => {
       response: { status: 500, data: { error: 'boom' } },
     });
 
-    const { result } = renderHook(() => useFetch('/api/thing'));
+    const { result } = renderHook(() => useFetch('/api/thing'), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.error).toBe('boom');
@@ -42,7 +43,7 @@ describe('useFetch', () => {
   it('refetch() re-runs the request', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: { count: 1 } });
 
-    const { result } = renderHook(() => useFetch('/api/thing'));
+    const { result } = renderHook(() => useFetch('/api/thing'), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(api.get).toHaveBeenCalledTimes(1);
 

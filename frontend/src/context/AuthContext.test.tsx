@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from './AuthContext';
+import { createWrapper } from '../test/renderWithClient';
 import { useAuth } from './useAuth';
 import { api, TOKEN_STORAGE_KEY } from '../lib/api';
 
@@ -30,7 +31,8 @@ function renderWithProvider() {
   return render(
     <AuthProvider>
       <AuthProbe />
-    </AuthProvider>
+    </AuthProvider>,
+    { wrapper: createWrapper() },
   );
 }
 

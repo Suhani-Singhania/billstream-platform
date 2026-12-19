@@ -6,6 +6,7 @@ import {
 } from 'recharts';
 import { LoadingBlock, ErrorBlock } from '../components/AsyncState';
 import { useFetch } from '../hooks/useFetch';
+import RequestLog from '../components/RequestLog';
 import type { AnalyticsData } from '../types/api';
 
 const TIMEFRAMES = {
@@ -219,6 +220,8 @@ export default function Analytics() {
           </div>
         </div>
       </div>
+
+      <RequestLog />
     </div>
   );
 }

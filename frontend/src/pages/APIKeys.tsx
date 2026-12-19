@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Key, Copy, Check, Trash2, Plus, Eye, EyeOff, ShieldAlert, Sparkles, Loader2 } from 'lucide-react';
 import { LoadingBlock, ErrorBlock } from '../components/AsyncState';
 import { useFetch } from '../hooks/useFetch';
 import { api, getErrorMessage } from '../lib/api';
+import { queryKeys } from '../lib/queryClient';
 import type { ApiKey } from '../types/api';
 
 export default function APIKeys() {
@@ -15,9 +17,33 @@ export default function APIKeys() {
 
   const [keyName, setKeyName] = useState('');
   const [createdKeyVal, setCreatedKeyVal] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [revokingId, setRevokingId] = useState<number | null>(null);
+  const queryClient = useQueryClient();
+  // After any key change, refresh the key list and the dashboard's "active keys" count.
+  const refreshKeys = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+  };
+
+  const createKey = useMutation({
+    mutationFn: async (name: string) => (await api.post<ApiKey>('/api/apikeys', { name })).data,
+    onSuccess: (created) => {
+      setCreatedKeyVal(created.apiKey);
+      setIsCreateModalOpen(false);
+      setIsRevealModalOpen(true);
+      setKeyName('');
+      refreshKeys();
+    },
+  });
+
+  const revokeKey = useMutation({
+    mutationFn: async (id: number) => (await api.delete<ApiKey>(`/api/apikeys/${id}`)).data,
+    onSuccess: refreshKeys,
+    onError: (err) => alert(getErrorMessage(err)),
+  });
+
+  const isCreating = createKey.isPending;
+  const createError = createKey.error ? getErrorMessage(createKey.error) : null;
+  const revokingId = revokeKey.isPending ? revokeKey.variables : null;
 
   if (isLoading) return <LoadingBlock label="Loading API keys..." />;
   if (error) return <ErrorBlock message={error} onRetry={refetch} />;
@@ -36,39 +62,17 @@ export default function APIKeys() {
     setVisibleKeyIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!keyName.trim()) return;
-
-    setIsCreating(true);
-    setCreateError(null);
-    try {
-      const { data: created } = await api.post<ApiKey>('/api/apikeys', { name: keyName });
-      setCreatedKeyVal(created.apiKey);
-      setIsCreateModalOpen(false);
-      setIsRevealModalOpen(true);
-      setKeyName('');
-      refetch();
-    } catch (err) {
-      setCreateError(getErrorMessage(err));
-    } finally {
-      setIsCreating(false);
-    }
+    createKey.mutate(keyName);
   };
 
-  const handleRevoke = async (id: number) => {
+  const handleRevoke = (id: number) => {
     if (!confirm('Are you absolutely sure you want to revoke this API key? Applications using this key will immediately fail to authenticate.')) {
       return;
     }
-    setRevokingId(id);
-    try {
-      await api.delete(`/api/apikeys/${id}`);
-      refetch();
-    } catch (err) {
-      alert(getErrorMessage(err));
-    } finally {
-      setRevokingId(null);
-    }
+    revokeKey.mutate(id);
   };
 
   return (
@@ -84,7 +88,7 @@ export default function APIKeys() {
           </p>
         </div>
         <button
-          onClick={() => { setCreateError(null); setIsCreateModalOpen(true); }}
+          onClick={() => { createKey.reset(); setIsCreateModalOpen(true); }}
           className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-violet-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-indigo-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 self-start md:self-auto cursor-pointer"
         >
           <Plus size={20} /> Create New Key

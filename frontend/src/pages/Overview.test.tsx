@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Overview from './Overview';
+import { renderWithClient } from '../test/renderWithClient';
 import { api } from '../lib/api';
 import * as useAuthModule from '../context/useAuth';
 
@@ -30,7 +31,7 @@ describe('Overview page', () => {
       throw new Error(`unexpected url ${url}`);
     });
 
-    render(<Overview />);
+    renderWithClient(<Overview />);
 
     expect(await screen.findByText('1,500')).toBeInTheDocument(); // totalRequests
     expect(screen.getByText('$0.50')).toBeInTheDocument(); // monthlyBill
@@ -42,7 +43,7 @@ describe('Overview page', () => {
   it('shows an error state when the dashboard request fails', async () => {
     vi.mocked(api.get).mockRejectedValue({ isAxiosError: true, response: { status: 500, data: { error: 'server exploded' } } });
 
-    render(<Overview />);
+    renderWithClient(<Overview />);
 
     expect(await screen.findByText('server exploded')).toBeInTheDocument();
   });

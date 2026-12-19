@@ -8,7 +8,7 @@
 Stack (all free tiers, no card required anywhere):
 
 - **Frontend**: Vercel
-- **Backend**: Render (free web service — sleeps after 15 min idle, ~30-60s
+- **Backend** (Node.js + Express, Docker): Render (free web service — sleeps after 15 min idle, ~30-60s
   cold start on the next request; that's the trade-off for free)
 - **Postgres**: Supabase (free tier, doesn't expire — Render's own free
   Postgres gets deleted after 30 days, so we're not using that)
@@ -44,37 +44,40 @@ Deploy in this order — later steps need URLs/values produced by earlier ones:
 1. Sign up at supabase.com (GitHub login is fine) — no card required.
 2. Create a new project. Pick a strong database password when prompted —
    save it, you'll need it.
-3. Once created, go to **Project Settings → Database** and find the
-   connection info. You want the individual host/port/database/user fields
-   (not just the combined `postgres://` URI — Spring needs the `jdbc:` form).
-4. Build:
+3. Once created, go to **Project Settings → Database** and copy the
+   connection string (URI). Build:
    ```
-   DB_URL=jdbc:postgresql://<host>:<port>/<database>
-   DB_USERNAME=<username>
-   DB_PASSWORD=<the password you set>
+   DATABASE_URL=postgres://<username>:<password>@<host>:<port>/<database>
+   DB_SSL=true
    ```
    Supabase's default port for direct connections is `5432` (or `6543` for
    the pooled connection — use the direct one, `5432`, for simplicity here).
+
+   The API also accepts the older Spring-style variables (`DB_URL=jdbc:postgresql://...`,
+   `DB_USERNAME`, `DB_PASSWORD`), so an existing setup keeps working unchanged.
+
+   No manual schema setup is needed: on every start the API runs
+   `server/src/db/schema.sql`, which creates any missing tables and indexes
+   and never touches existing data.
 
 ## 2. Redis (Upstash)
 
 1. Sign up at upstash.com (GitHub login is fine) — no card required.
 2. Create a new Redis database. Pick a region close to wherever Render ends
    up running the backend (Upstash shows regions at creation time).
-3. On the database's details page, find the connection details and build:
+3. On the database's details page, copy the Redis URL (it starts with
+   `rediss://`, the double "s" meaning TLS, which Upstash requires):
    ```
-   REDIS_HOST=<host>
-   REDIS_PORT=<port>
-   REDIS_PASSWORD=<password>
-   REDIS_SSL=true
+   REDIS_URL=rediss://default:<password>@<host>:<port>
    ```
-   Upstash requires TLS, so `REDIS_SSL=true` matters here specifically.
+   The older `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_SSL=true`
+   variables also work.
 
 ## 3. Backend (Render)
 
 1. Sign up at render.com (GitHub login is fine).
 2. New → Web Service → connect the `billstream-platform` GitHub repo.
-3. Root directory: `billstream`. Render should detect `billstream/Dockerfile`
+3. Root directory: `server`. Render should detect `server/Dockerfile`
    automatically and offer "Docker" as the environment/runtime — pick that
    (not "Native"/buildpack).
 4. Instance type: Free.
@@ -82,22 +85,22 @@ Deploy in this order — later steps need URLs/values produced by earlier ones:
 
    | Variable | Value |
    |---|---|
-   | `DB_URL` | from step 1 |
-   | `DB_USERNAME` | from step 1 |
-   | `DB_PASSWORD` | from step 1 |
-   | `REDIS_HOST` | from step 2 |
-   | `REDIS_PORT` | from step 2 |
-   | `REDIS_PASSWORD` | from step 2 |
-   | `REDIS_SSL` | `true` |
+   | `DATABASE_URL` | from step 1 |
+   | `DB_SSL` | `true` |
+   | `REDIS_URL` | from step 2 |
    | `JWT_SECRET` | `openssl rand -base64 32` — generate a real one, don't reuse a dev value |
    | `CORS_ALLOWED_ORIGINS` | placeholder for now (e.g. `http://localhost:5173`) — updated in step 5 |
-   | `DDL_AUTO` | `update` (see note below) |
+   | `ENABLE_JOBS` | `false` (see note below) |
 
-   **Note on `DDL_AUTO`:** this project uses Hibernate's `ddl-auto` to manage
-   schema — convenient to get a first deploy running, but a known production
-   anti-pattern (no migration history, no rollback). Fine for a demo/portfolio
-   deploy; replace with real Flyway/Liquibase migrations before relying on
-   this beyond that.
+   **Note on `ENABLE_JOBS`:** `true` starts the BullMQ worker that bills
+   every tenant on the 1st of each month. The worker keeps polling Redis,
+   which uses up the request quota of Upstash's free tier, so it's off by
+   default here. Turn it on with a paid or self-hosted Redis.
+
+   **If you're switching from the old Spring Boot backend:** keep the same
+   `JWT_SECRET`. The new API reads the same tables, accepts existing
+   passwords and accepts tokens the old backend issued, so nobody is logged
+   out and no data needs migrating.
 
 6. Deploy. Note the resulting public URL (e.g.
    `https://billstream-backend.onrender.com`) — needed for step 4.

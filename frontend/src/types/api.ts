@@ -1,4 +1,4 @@
-// TypeScript shapes mirroring the backend's actual JSON responses (billstream/src/main/java/.../controller/*)
+// TypeScript shapes mirroring the backend's actual JSON responses (server/src/routes/*)
 
 export interface DashboardMetrics {
   activeApiKeys: number;
@@ -59,4 +59,17 @@ export interface Profile {
 export interface ApiErrorBody {
   error?: string;
   message?: string;
+}
+
+export interface UsageRecord {
+  id: number;
+  endpoint: string;
+  method: string;
+  statusCode: number;
+  requestTime: string;
+}
+
+export interface UsagePage {
+  items: UsageRecord[];
+  nextCursor: number | null;
 }

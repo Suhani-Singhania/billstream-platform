@@ -24,15 +24,13 @@ services:
       retries: 10
 
   backend:
+    # Node.js + Express + TypeScript API (server/)
     build:
-      context: ./billstream
+      context: ./server
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/billstream
-      DB_USERNAME: ${DB_USERNAME:-billstream}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DATABASE_URL: postgres://${DB_USERNAME:-billstream}:${DB_PASSWORD:?Set DB_PASSWORD in .env}@postgres:5432/billstream
+      REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env, e.g. openssl rand -base64 32}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
     ports:
       - "8080:8080"
@@ -42,7 +40,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
       interval: 15s
       timeout: 5s
       start_period: 30s
